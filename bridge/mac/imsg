@@ -520,16 +520,36 @@ def cmd_thread(con, args):
 
 def cmd_search(con, args):
     # text column is null for newer messages; also scan attributedBody as bytes
+    since_days = getattr(args, "since_days", None)
+    extra = ""
+    params: list = [f"%{args.query}%", args.query]
+    if since_days is not None and since_days > 0:
+        import time
+
+        cutoff = int((time.time() - 978307200 - since_days * 86400) * 1_000_000_000)
+        extra = " AND m.date >= ?"
+        params.append(cutoff)
+    params.append(args.n)
     rows = con.execute(
         base_select(con)
-        + """
-        WHERE m.text LIKE ?
-           OR (m.attributedBody IS NOT NULL AND instr(m.attributedBody, CAST(? AS BLOB)) > 0)
+        + f"""
+        WHERE (m.text LIKE ?
+           OR (m.attributedBody IS NOT NULL AND instr(m.attributedBody, CAST(? AS BLOB)) > 0))
+           {extra}
         ORDER BY m.date DESC LIMIT ?""",
-        (f"%{args.query}%", args.query, args.n),
+        tuple(params),
     ).fetchall()
     render(reversed(rows) if args.chrono else rows, args.json,
            with_names=not args.no_names, con=con, rich=args.rich)
+
+
+def cmd_message(con, args):
+    rows = con.execute(
+        base_select(con) + " WHERE m.ROWID = ? LIMIT 1", (int(args.id),)
+    ).fetchall()
+    if not rows:
+        sys.exit(f"no message with id {args.id!r}")
+    render(rows, args.json, with_names=not args.no_names, con=con, rich=True)
 
 
 def cmd_contacts(con, args):
@@ -593,11 +613,25 @@ def cmd_chats(con, args):
                     ORDER BY m.date DESC LIMIT 1""",
                 (r["cid"],),
             ).fetchone()
+            unread = con.execute(
+                f"""SELECT COUNT(*) AS n FROM chat_message_join cmj
+                    JOIN {MESSAGE_SRC} m ON m.ROWID = cmj.message_id
+                    WHERE cmj.chat_id = ? AND m.is_from_me = 0 AND m.is_read = 0""",
+                (r["cid"],),
+            ).fetchone()["n"]
+            parts = con.execute(
+                """SELECT h.id FROM chat_handle_join chj
+                   JOIN handle h ON h.ROWID = chj.handle_id
+                   WHERE chj.chat_id = ? ORDER BY h.id""",
+                (r["cid"],),
+            ).fetchall()
             out.append({
                 "id": r["chat_identifier"],
                 "name": r["display_name"] or r["room_name"],
                 "service": r["service_name"],
                 "messages": r["n"],
+                "unread_count": int(unread or 0),
+                "participants": [p["id"] for p in parts],
                 "last": fmt_ts(r["last_date"]),
                 "last_text": message_text(last) if last else "",
                 "last_from_me": bool(last["is_from_me"]) if last else False,
@@ -1046,7 +1080,8 @@ def main() -> None:
     s = sub.add_parser("recent",   parents=[common]); s.add_argument("n", nargs="?", type=int, default=20); s.set_defaults(func=cmd_recent)
     s = sub.add_parser("from",     parents=[common]); s.add_argument("handle"); s.add_argument("n", nargs="?", type=int, default=50); s.set_defaults(func=cmd_from)
     s = sub.add_parser("thread",   parents=[common]); s.add_argument("handle", nargs="?", default=""); s.add_argument("n", nargs="?", type=int, default=50); s.add_argument("--chat", default="", help="exact chat_identifier (groups: 32-hex / chat<digits>)"); s.set_defaults(func=cmd_thread)
-    s = sub.add_parser("search",   parents=[common]); s.add_argument("query"); s.add_argument("n", nargs="?", type=int, default=50); s.set_defaults(func=cmd_search)
+    s = sub.add_parser("search",   parents=[common]); s.add_argument("query"); s.add_argument("n", nargs="?", type=int, default=50); s.add_argument("--since-days", type=int, default=None, help="only messages newer than N days"); s.set_defaults(func=cmd_search)
+    s = sub.add_parser("message",  parents=[common], help="one message by ROWID"); s.add_argument("id"); s.set_defaults(func=cmd_message)
     s = sub.add_parser("contacts", parents=[common]); s.add_argument("n", nargs="?", type=int, default=30); s.set_defaults(func=cmd_contacts)
     s = sub.add_parser("chats",    parents=[common]); s.add_argument("n", nargs="?", type=int, default=30); s.set_defaults(func=cmd_chats)
     s = sub.add_parser("groups",   parents=[common]); s.add_argument("n", nargs="?", type=int, default=2000); s.set_defaults(func=cmd_groups)

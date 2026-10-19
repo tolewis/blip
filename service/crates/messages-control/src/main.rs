@@ -435,18 +435,36 @@ fn resolve_handle(
         StatusCode::NOT_FOUND,
         Json(json!({"ok": false, "error": "contact_not_found"})),
     ))?;
-    let phones = first
-        .get("phones")
-        .and_then(|v| v.as_array())
-        .and_then(|a| a.first())
-        .and_then(|v| v.as_str());
-    let emails = first
-        .get("emails")
-        .and_then(|v| v.as_array())
-        .and_then(|a| a.first())
-        .and_then(|v| v.as_str());
-    phones
-        .or(emails)
+    fn contact_phone(c: &serde_json::Value) -> Option<String> {
+        c.get("phones")
+            .and_then(|v| v.as_array())
+            .and_then(|a| a.first())
+            .and_then(|p| {
+                p.as_str()
+                    .map(|s| s.to_string())
+                    .or_else(|| {
+                        p.get("number")
+                            .and_then(|n| n.as_str())
+                            .map(|s| s.to_string())
+                    })
+            })
+    }
+    fn contact_email(c: &serde_json::Value) -> Option<String> {
+        c.get("emails")
+            .and_then(|v| v.as_array())
+            .and_then(|a| a.first())
+            .and_then(|e| {
+                e.as_str()
+                    .map(|s| s.to_string())
+                    .or_else(|| {
+                        e.get("address")
+                            .and_then(|n| n.as_str())
+                            .map(|s| s.to_string())
+                    })
+            })
+    }
+    contact_phone(first)
+        .or_else(|| contact_email(first))
         .map(|s| s.to_string())
         .ok_or((
             StatusCode::NOT_FOUND,

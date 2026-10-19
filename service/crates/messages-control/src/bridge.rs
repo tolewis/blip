@@ -106,7 +106,8 @@ impl MacBridge {
 
     fn run_tool(&self, parts: &[String], stdin: Option<&[u8]>) -> Result<Vec<u8>, BridgeError> {
         let remote = self.remote_command(parts);
-        self.ssh_output(&[&remote], stdin, true)
+        // ssh -n closes stdin; file sends pipe bytes to imsg-send --file-stdin.
+        self.ssh_output(&[&remote], stdin, stdin.is_none())
     }
 
     pub fn remote_command(&self, parts: &[String]) -> String {

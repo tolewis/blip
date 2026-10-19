@@ -1,0 +1,14 @@
+[Unit]
+Description=messages-control iMessage bridge API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=%h/.config/messages-control/env
+ExecStart=%h/.local/bin/messages-control
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

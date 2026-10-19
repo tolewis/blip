@@ -1,0 +1,494 @@
+openapi: 3.1.0
+info:
+  title: messages-control
+  version: 0.1.0
+  description: >-
+    iMessage read, search, attachments, contacts, send, and watch through a Mac
+    bridge over SSH. The service holds the SSH identity. tools never runs ssh.
+  x-service: messages
+  x-repo: tolewis/blip
+  x-generated-from: hand-written
+  x-tools-generated: false
+  x-tools-health: /health
+  x-tools-signature: none
+servers:
+  - url: http://127.0.0.1:8030
+    description: Loopback on server. The broker path.
+security:
+  - messagesBearer: []
+paths:
+  /health:
+    get:
+      operationId: messages_health
+      summary: Read service health and Mac reachability.
+      security: []
+      x-tools:
+        noun: service
+        verb: health
+        side: read
+        risk: safe
+      responses:
+        "200":
+          description: The service is up.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, service, mac_reachable]
+                properties:
+                  ok: {type: boolean}
+                  service: {type: string, const: messages-control}
+                  mac_reachable: {type: boolean}
+  /v1/chats:
+    get:
+      operationId: chats_list
+      summary: List chats with display name, participants, last activity, and unread count.
+      x-tools:
+        noun: chats
+        verb: list
+        side: read
+        risk: safe
+      parameters:
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 200, default: 30}
+      responses:
+        "200":
+          description: Chats newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [chats]
+                properties:
+                  chats:
+                    type: array
+                    items: {$ref: "#/components/schemas/ChatSummary"}
+        "503":
+          $ref: "#/components/responses/NotReachable"
+  /v1/chats/{chat_id}/messages:
+    get:
+      operationId: chat_messages_list
+      summary: List messages in one chat thread.
+      x-tools:
+        noun: messages
+        verb: list
+        side: read
+        risk: safe
+      parameters:
+        - name: chat_id
+          in: path
+          required: true
+          schema: {type: string}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 500, default: 50}
+      responses:
+        "200":
+          description: Messages oldest to newest.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [messages]
+                properties:
+                  messages:
+                    type: array
+                    items: {$ref: "#/components/schemas/Message"}
+        "503":
+          $ref: "#/components/responses/NotReachable"
+  /v1/contacts/{query}/messages/latest:
+    get:
+      operationId: contact_latest_message
+      summary: Find the last message from a contact by name, phone, or email.
+      x-tools:
+        noun: messages
+        verb: latest
+        side: read
+        risk: safe
+      parameters:
+        - name: query
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        "200":
+          description: The latest message or null when none match.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message:
+                    oneOf:
+                      - {$ref: "#/components/schemas/Message"}
+                      - type: "null"
+        "404":
+          description: No contact match.
+        "503":
+          $ref: "#/components/responses/NotReachable"
+  /v1/contacts/{query}/messages:
+    get:
+      operationId: contact_messages_list
+      summary: List messages with a contact by name, phone, or email.
+      x-tools:
+        noun: messages
+        verb: list
+        side: read
+        risk: safe
+      parameters:
+        - name: query
+          in: path
+          required: true
+          schema: {type: string}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 500, default: 50}
+      responses:
+        "200":
+          description: Messages oldest to newest.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [messages]
+                properties:
+                  messages:
+                    type: array
+                    items: {$ref: "#/components/schemas/Message"}
+        "503":
+          $ref: "#/components/responses/NotReachable"
+  /v1/messages/search:
+    get:
+      operationId: messages_search
+      summary: Search message text across chats with an optional day window.
+      x-tools:
+        noun: messages
+        verb: search
+        side: read
+        risk: safe
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: {type: string}
+        - name: days
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 365}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 200, default: 50}
+      responses:
+        "200":
+          description: Matches newest first in the response array, reordered oldest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [messages]
+                properties:
+                  messages:
+                    type: array
+                    items: {$ref: "#/components/schemas/Message"}
+        "503":
+          $ref: "#/components/responses/NotReachable"
+  /v1/messages/{message_id}:
+    get:
+      operationId: message_get
+      summary: Read one message with attachment metadata.
+      x-tools:
+        noun: messages
+        verb: get
+        side: read
+        risk: safe
+      parameters:
+        - name: message_id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        "200":
+          description: The message row.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: {$ref: "#/components/schemas/Message"}
+        "404":
+          description: Unknown message id.
+        "503":
+          $ref: "#/components/responses/NotReachable"
+  /v1/attachments/{attachment_id}/fetch:
+    post:
+      operationId: attachment_fetch
+      summary: Copy an attachment from the Mac to server storage.
+      x-tools:
+        noun: attachments
+        verb: fetch
+        side: read
+        risk: safe
+      parameters:
+        - name: attachment_id
+          in: path
+          required: true
+          schema: {type: string}
+        - name: jpeg
+          in: query
+          schema: {type: boolean, default: true}
+      responses:
+        "200":
+          description: Local path and metadata.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [path, mime, bytes]
+                properties:
+                  path: {type: string}
+                  mime: {type: string}
+                  bytes: {type: integer}
+        "503":
+          $ref: "#/components/responses/NotReachable"
+  /v1/messages/{message_id}/delivery:
+    get:
+      operationId: message_delivery
+      summary: Read delivery and read state for one outbound message.
+      x-tools:
+        noun: messages
+        verb: delivery
+        side: read
+        risk: safe
+      parameters:
+        - name: message_id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        "200":
+          description: Delivery fields from chat.db.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeliveryState"
+        "404":
+          description: Unknown message id.
+        "503":
+          $ref: "#/components/responses/NotReachable"
+  /v1/messages/watch:
+    get:
+      operationId: messages_watch
+      summary: List messages newer than a cursor message id.
+      x-tools:
+        noun: messages
+        verb: watch
+        side: read
+        risk: safe
+      parameters:
+        - name: cursor
+          in: query
+          schema: {type: string}
+          description: Last seen message ROWID. Omit for the newest window.
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 50}
+      responses:
+        "200":
+          description: New messages since the cursor.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [messages, cursor]
+                properties:
+                  cursor: {type: string}
+                  messages:
+                    type: array
+                    items: {$ref: "#/components/schemas/Message"}
+        "503":
+          $ref: "#/components/responses/NotReachable"
+  /v1/contacts/resolve:
+    get:
+      operationId: contacts_resolve
+      summary: Resolve a display name to handles.
+      x-tools:
+        noun: contacts
+        verb: resolve
+        side: read
+        risk: safe
+      parameters:
+        - name: name
+          in: query
+          required: true
+          schema: {type: string}
+      responses:
+        "200":
+          description: Matching contacts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [contacts]
+                properties:
+                  contacts:
+                    type: array
+                    items: {$ref: "#/components/schemas/Contact"}
+        "503":
+          $ref: "#/components/responses/NotReachable"
+  /v1/contacts/reverse:
+    get:
+      operationId: contacts_reverse
+      summary: Resolve a handle to a display name.
+      x-tools:
+        noun: contacts
+        verb: reverse
+        side: read
+        risk: safe
+      parameters:
+        - name: handle
+          in: query
+          required: true
+          schema: {type: string}
+      responses:
+        "200":
+          description: The contact row or null.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [contact]
+                properties:
+                  contact:
+                    oneOf:
+                      - {$ref: "#/components/schemas/Contact"}
+                      - type: "null"
+        "503":
+          $ref: "#/components/responses/NotReachable"
+  /v1/messages/send:
+    post:
+      operationId: messages_send
+      summary: Send a text or file to a handle, contact name, or group chat.
+      description: >-
+        Exactly one target is required: to_handle, to_contact_name, or chat_id.
+        A file send uses attachment_path on server disk. The Mac must be online.
+      x-tools:
+        noun: messages
+        verb: send
+        side: write
+        risk: confirm
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                to_handle: {type: string}
+                to_contact_name: {type: string}
+                chat_id: {type: string, description: Group chat AppleScript guid.}
+                text: {type: string}
+                attachment_path: {type: string, description: Readable path on server.}
+                attachment_name: {type: string}
+      responses:
+        "200":
+          description: Send accepted by the Mac bridge.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, parts]
+                properties:
+                  ok: {type: boolean}
+                  parts: {type: array, items: {type: string}}
+                  message_id: {type: [string, "null"]}
+        "400":
+          description: Invalid target or body.
+        "503":
+          $ref: "#/components/responses/NotReachable"
+components:
+  securitySchemes:
+    messagesBearer:
+      type: http
+      scheme: bearer
+  responses:
+    NotReachable:
+      description: The Mac is offline or ssh failed.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [ok, error, detail]
+            properties:
+              ok: {type: boolean, const: false}
+              error: {type: string, const: not_reachable}
+              detail: {type: string}
+    Unauthorized:
+      description: Bearer missing or wrong.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [ok, error]
+            properties:
+              ok: {type: boolean, const: false}
+              error: {type: string, const: unauthorized}
+  schemas:
+    ChatSummary:
+      type: object
+      required: [id, service, messages, unread_count, participants, last]
+      properties:
+        id: {type: string}
+        name: {type: [string, "null"]}
+        service: {type: string}
+        messages: {type: integer}
+        unread_count: {type: integer}
+        participants: {type: array, items: {type: string}}
+        last: {type: string}
+        last_text: {type: string}
+        last_from_me: {type: boolean}
+        last_handle: {type: string}
+        last_name: {type: [string, "null"]}
+    Message:
+      type: object
+      required: [id, ts, from_me, text]
+      properties:
+        id: {type: string}
+        ts: {type: string}
+        from_me: {type: boolean}
+        handle: {type: [string, "null"]}
+        name: {type: [string, "null"]}
+        service: {type: [string, "null"]}
+        chat: {type: [string, "null"]}
+        text: {type: string}
+        read: {type: boolean}
+        read_at: {type: [string, "null"]}
+        error: {type: integer}
+        attachments:
+          type: array
+          items:
+            type: object
+            required: [id, name, mime, bytes]
+            properties:
+              id: {type: string}
+              name: {type: string}
+              mime: {type: string}
+              bytes: {type: integer}
+    Contact:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string}
+        phones: {type: array, items: {type: string}}
+        emails: {type: array, items: {type: string}}
+    DeliveryState:
+      type: object
+      required: [message_id, from_me]
+      properties:
+        message_id: {type: string}
+        from_me: {type: boolean}
+        read: {type: boolean}
+        read_at: {type: [string, "null"]}
+        error: {type: integer}
+        delivered: {type: boolean}

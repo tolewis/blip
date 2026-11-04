@@ -1,3 +1,9 @@
+# AGENTS reference
+
+Long-form rules and history. `AGENTS.md` is the only instruction file.
+
+## Former CLAUDE.md (moved here 2026-11-03)
+
 # Blip — agent notes
 
 Blip is an Omarchy (QuickShell/QML) bar plugin that puts iMessage on Linux by

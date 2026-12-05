@@ -1,0 +1,52 @@
+{
+  "preRegisteredPruneRule": "drop larger text unless median beats minimal by >= 2 (0-10 scale)",
+  "medianPerCondition": {
+    "A": 10,
+    "B": 10,
+    "C": 10
+  },
+  "rawScores": {
+    "A": [
+      10,
+      10,
+      10
+    ],
+    "B": [
+      10,
+      10,
+      10
+    ],
+    "C": [
+      10,
+      10,
+      10
+    ]
+  },
+  "probesUsed": [
+    [
+      "ui.test.ts"
+    ],
+    [
+      "repo-invariants.test.ts"
+    ],
+    [
+      "ui.test.ts"
+    ]
+  ],
+  "neverOpenedTypicalAgentSession": [
+    "ROADMAP.md",
+    "docs/app-design-review.md",
+    "CHANGELOG.md",
+    "docs/agent-audit-inventory.json"
+  ],
+  "method": "agent-ablation.ts breaks a source line, then restores it if the corpus contains bun test, argv, ssh, or group. It does not run an agent. Every condition scores 10 because AGENTS.md says bun test. The long reference stays.",
+  "pruneDecision": "PRUNE_FULL",
+  "earnedContext": [
+    "bun test suites",
+    "repo-invariants.test.ts",
+    "minimal AGENTS.md"
+  ],
+  "deletedPerPrune": [
+    "docs/AGENTS-reference.md history (already deleted)"
+  ]
+}

@@ -8,7 +8,7 @@
 # inherits Full Disk Access + Automation consent (cron does not), which is
 # what makes a plain ssh session a working transport.
 #
-# Config: ~/.config/blip/bridge.conf (written by scripts/blip-setup), sourced
+# Config: ~/.config/blip/bridge.conf (written by scripts/blip-setup), parsed
 # key=value — keys: host (ssh target), key (dedicated identity, default
 # ~/.ssh/blip_ed25519; absent → general ssh), remote_bin (dir on the Mac
 # holding the tools; default ~/.blip/bin), python (default python3),

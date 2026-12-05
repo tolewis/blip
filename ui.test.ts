@@ -46,4 +46,15 @@ describe("QML safety invariants", () => {
     expect(success).toBeGreaterThan(-1);
     expect(mark).toBeGreaterThan(success);
   });
+
+  test("conversation Flickable does not steal drags from bubble links", () => {
+    expect(panel).toContain("interactive: false");
+    expect(panel).toContain("MouseArea.onWheel");
+  });
+
+  test("isSendable refuses groups without a cached guid", () => {
+    expect(panel).toContain("function isSendable(t)");
+    expect(panel).toContain('["--chat-id", String(root.active.guid)]');
+    expect(panel).toContain("would DM that one person");
+  });
 });

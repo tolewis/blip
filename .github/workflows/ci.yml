@@ -11,7 +11,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
-      - name: unit tests (collector, thread, tier2, ui invariants)
+      - name: unit tests (collector, thread, tier2, ui + repo invariants)
         run: bun test
       - name: Mac tools compile (python3 syntax, no macOS needed)
         run: python3 -m py_compile bridge/mac/imsg bridge/mac/imsg-send bridge/mac/contacts bridge/mac/tcc-check bridge/mac/blip-check bridge/mac/blip-dispatch

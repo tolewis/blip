@@ -1,0 +1,41 @@
+{
+  "generated": "2026-12-05",
+  "files": [
+    { "path": "AGENTS.md", "bytes": 2452, "role": "agent_root", "after_bytes": 1158 },
+    { "path": "docs/AGENTS-reference.md", "bytes": 12476, "role": "agent_reference", "after_bytes": 1912 },
+    { "path": "CONTRIBUTING.md", "bytes": 2528, "role": "human_contributor", "after_bytes": 1147 },
+    { "path": "README.md", "bytes": 19284, "role": "human_install", "agent_open": "install_only" },
+    { "path": "ROADMAP.md", "bytes": 13949, "role": "planning", "agent_open": "rare" },
+    { "path": "docs/SECURITY.md", "bytes": 4654, "role": "threat_model" },
+    { "path": "docs/PRIVACY.md", "bytes": 4086, "role": "disk_policy" },
+    { "path": "docs/app-design-review.md", "bytes": 6171, "role": "design_review", "agent_open": "never_in_CI" },
+    { "path": ".github/workflows/ci.yml", "bytes": 1149, "role": "enforcement" },
+    { "path": ".github/PULL_REQUEST_TEMPLATE.md", "bytes": 458, "role": "human_pr" }
+  ],
+  "classification_summary": {
+    "restates_code_deleted": [
+      "AGENTS-reference invariant bullet list (~8KB)",
+      "CONTRIBUTING duplicate of AGENTS non-negotiables",
+      "AGENTS.md deploy shell block (still in AGENTS-reference)"
+    ],
+    "converted_to_tests": [
+      "argv/stdin transport → ui.test.ts, tier2.test.ts",
+      "group --chat-id vs --to → ui.test.ts, tier2 resolveTarget",
+      "ssh -n + bridge.conf parse → repo-invariants.test.ts",
+      "isGroupChat → collector.test.ts",
+      "read marks / watermark → collector.test.ts",
+      "dedupeSelfEcho → thread.test.ts + collector.test.ts",
+      "Flickable interactive / onWheel → ui.test.ts",
+      "no host literals in source → repo-invariants.test.ts",
+      "doc size caps → repo-invariants.test.ts"
+    ],
+    "irreducible_kept": [
+      "TCC install wait (human)",
+      "omarchy-restart-shell vs hot-reload IPC zombie",
+      "grim screenshot verification",
+      "no real conversation debugging",
+      "self-thread-only live sends"
+    ]
+  },
+  "skills_in_repo": []
+}

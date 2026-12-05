@@ -1,57 +1,37 @@
 # Contributing to Blip
 
-Thanks for looking. Blip is small enough to read in an evening; please do
-before opening anything — `CLAUDE.md` lists the invariants that are easy to
-break and expensive to rediscover.
+Pull requests against `main`. CI runs `bun test`, compiles Mac Python tools,
+shellchecks bridge scripts, and `cargo test` in `service/`.
 
-## Ground rules
+## Code layout
 
-- **Pull requests are the front door.** Fork, branch, PR against `main`. CI
-  runs `bun test`, byte-compiles the Mac tools, and shellchecks the shims;
-  it must be green.
-- **Logic lives in TypeScript, QML only renders.** If you are adding
-  behavior, it goes in a `.ts` file with a test in the matching
-  `*.test.ts`. QML gets a binding, not an algorithm.
-- **Never test against real people.** Blip sends real iMessages. Use your
-  own number (the self-thread) for anything that sends; never a contact,
-  never a group. Tests must not shell out to `imsg-send` — inject a runner
-  (see `send-file.ts` / `tier2.test.ts` for the pattern).
-- **No message content on disk, ever.** `state.json` holds timestamps,
-  counts, and opaque keys. If your change needs to persist text, it needs a
-  different design — open an issue first.
-- **No hostnames or personal paths in code.** The Mac host comes from
-  `~/.config/blip/bridge.conf`; `$HOME` comes from the environment.
-- **Message text stays off argv.** Bodies travel on stdin (`--text-stdin`,
-  `--text-stdin-bytes`). Keep it that way on both machines.
+- Behavior in **TypeScript** with matching `*.test.ts`. QML **renders** only.
+- Mac bridge tools live in `bridge/mac/` (pin in `bridge/BRIDGE-VERSION`).
+- Host-specific settings stay in `~/.config/blip/bridge.conf` (parsed, never sourced).
 
-## Running it
+## Testing sends
+
+Blip hits real iMessage. Use your own number (self-thread) for manual sends.
+Unit tests must not shell out to `imsg-send` — inject runners (`tier2.test.ts`).
+
+## Invariants
+
+`bun test` is the contract. Notable suites: `collector.test.ts` (unread/read marks),
+`ui.test.ts` (QML send bindings), `tier2.test.ts` (files/captions), `repo-invariants.test.ts`
+(bridge + repo hygiene).
+
+## Local run
 
 ```sh
-bun test                                   # unit tests, ~70 ms
-bun collector.ts --deep | jq .unread       # live poll through your bridge
-bun thread.ts <chat-id> 40 | jq .bubbles   # one conversation
+bun test
+bun collector.ts --deep | jq .unread
 cp *.qml *.ts manifest.json ~/.config/omarchy/plugins/nixfred.blip/
-omarchy-restart-shell                      # QML changes need a restart, not a hot-reload (see CLAUDE.md)
+omarchy-restart-shell
 ```
 
-UI changes: screenshot them (`grim`) and look. Every layout bug so far was
-found with eyes, not by reading code.
-
-## Commit messages
-
-Subject under 72 characters, then a body that says WHAT changed and WHY —
-the log is the project's memory. Reference the invariant you touched if
-you touched one.
-
-## Mac-side tools
-
-`bridge/mac/*` is vendored from [claude-on-mac](https://github.com/nixfred/claude-on-mac)
-(pinned in `bridge/BRIDGE-VERSION`). Fixes to `imsg`, `imsg-send`, or
-`contacts` are welcome here; Blip-only tools (`blip-check`, `blip-dispatch`)
-live only here.
+UI changes: screenshot with `grim` and inspect the image.
 
 ## Security
 
-See [docs/SECURITY.md](docs/SECURITY.md) for the threat model and the audit
-history. To report a vulnerability privately, use GitHub's
-"Report a vulnerability" on the Security tab rather than a public issue.
+Report vulnerabilities via GitHub Security advisory, not a public issue. See
+`docs/SECURITY.md`.
